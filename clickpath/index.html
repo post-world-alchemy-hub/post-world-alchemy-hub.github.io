@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClickPath — use any AI you want</title>
+<style>
+  :root{
+    --ink:#14181f; --panel:#1d232e; --panel2:#252d3a; --line:#39445a;
+    --paper:#e8ecf3; --muted:#9aa7bc; --amber:#f2a93b; --teal:#2fd4c4;
+    --red:#ff6b5e; --green:#57d977; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background-color:#0d1016;
+    background-image:radial-gradient(1100px 520px at 18% -8%, #1c2a44 0%, transparent 60%),
+               radial-gradient(900px 500px at 95% 0%, #2a2113 0%, transparent 55%);
+    color:var(--paper);
+    font-family:ui-sans-system,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;
+  }
+  header.top{max-width:1240px;margin:0 auto;padding:26px 22px 6px}
+  .eyebrow{letter-spacing:.22em;font-size:11px;font-weight:700;color:var(--amber);text-transform:uppercase}
+  h1{margin:8px 0 6px;font-size:clamp(26px,4.4vw,42px);line-height:1.08;font-weight:800;letter-spacing:-.01em}
+  h1 .hl{color:var(--teal)}
+  .sub{color:var(--muted);max-width:760px;font-size:15px;line-height:1.55;margin:0}
+  .mock-note{display:inline-block;margin-top:12px;font-size:12px;color:var(--amber);
+    border:1px solid #5a451d;background:#241b0c;border-radius:999px;padding:5px 12px}
+
+  .stage-wrap{max-width:1240px;margin:18px auto 10px;padding:0 22px}
+  .stage{position:relative}
+
+  /* ---------- simulated app window ---------- */
+  .appwin{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+    box-shadow:0 30px 70px rgba(0,0,0,.55)}
+  .titlebar{display:flex;align-items:center;gap:10px;background:#171d27;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .dot{width:11px;height:11px;border-radius:50%}
+  .dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+  .titlebar .name{font-size:13px;color:var(--muted);margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .titlebar .name b{color:var(--paper)}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#1a212d;border-bottom:1px solid var(--line)}
+  .tbtn{background:var(--panel2);color:var(--paper);border:1px solid var(--line);border-radius:8px;
+    padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer}
+  .tbtn:hover{border-color:var(--amber)}
+  .tbtn.primary{background:var(--amber);color:#1a1206;border-color:var(--amber)}
+  .tbtn:disabled{opacity:.45;cursor:default}
+  .toolbar .spacer{flex:1}
+  .toolbar .hint{font-size:12px;color:var(--muted)}
+
+  .appbody{display:grid;grid-template-columns:190px 1fr 210px;min-height:660px}
+  .side{border-right:1px solid var(--line);padding:14px 12px;background:#1a212d}
+  .side.right{border-right:none;border-left:1px solid var(--line)}
+  .side h3{margin:2px 4px 10px;font-size:11px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+  .layer{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;font-size:13.5px;
+    cursor:pointer;border:1px solid transparent;color:var(--paper)}
+  .layer:hover{background:var(--panel2)}
+  .layer.sel{background:#2b3446;border-color:var(--teal)}
+  .layer .sw{width:14px;height:14px;border-radius:4px;flex:none}
+  .layer .eye{margin-left:auto;color:var(--muted);font-size:12px}
+  .param{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:10px}
+  .param .plabel{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:8px}
+  .param .pval{color:var(--teal);font-variant-numeric:tabular-nums}
+  .param input[type=range]{width:100%;accent-color:var(--teal)}
+  .param .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:3px}
+  .empty-note{font-size:12.5px;color:var(--muted);line-height:1.5;padding:2px 4px}
+  .keyrow{display:flex;gap:8px;margin-top:4px}
+  .keyrow .tbtn{flex:1;padding:7px 6px;font-size:12.5px}
+  .keys-done{font-size:12px;color:var(--green);margin-top:9px;min-height:16px}
+
+  .canvas{position:relative;display:flex;align-items:center;justify-content:center;
+    background:
+      linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px),
+      radial-gradient(420px 320px at 50% 42%, #26314a 0%, #1b2331 70%);
+    background-size:34px 34px,34px 34px,100% 100%;min-height:660px;overflow:hidden}
+  .canvas .placeholder{text-align:center;color:var(--muted);font-size:14px;line-height:1.6;padding:20px}
+  .canvas .placeholder .big{font-size:40px;display:block;margin-bottom:8px;opacity:.7}
+  #charSvg{display:none;width:min(330px,72%);filter:drop-shadow(0 18px 26px rgba(0,0,0,.45))}
+  .canvas.has-art #charSvg{display:block}
+  .canvas.has-art .placeholder{display:none}
+  .timeline{border-top:1px solid var(--line);background:#171d27;padding:10px 14px;display:flex;align-items:center;gap:12px}
+  .timeline .track{flex:1;height:26px;border-radius:7px;background:#11161f;position:relative;overflow:hidden}
+  .timeline .track::after{content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(90deg,transparent 0 46px,rgba(255,255,255,.09) 46px 47px)}
+  .kf{position:absolute;top:50%;width:11px;height:11px;background:var(--amber);transform:translate(-50%,-50%) rotate(45deg);z-index:2}
+  .timeline .tlabel{font-size:12px;color:var(--muted);white-space:nowrap}
+
+  /* ---------- target ring ---------- */
+  #ring{position:absolute;z-index:30;pointer-events:none;border:3px solid var(--amber);border-radius:12px;
+    box-shadow:0 0 0 4px rgba(242,169,59,.22),0 0 26px rgba(242,169,59,.45);
+    transition:left .45s cubic-bezier(.4,0,.2,1),top .45s cubic-bezier(.4,0,.2,1),
+               width .45s cubic-bezier(.4,0,.2,1),height .45s cubic-bezier(.4,0,.2,1);
+    opacity:0}
+  #ring.on{opacity:1;animation:pulse 1.5s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(242,169,59,.25),0 0 18px rgba(242,169,59,.35)}
+                   50%{box-shadow:0 0 0 9px rgba(242,169,59,.08),0 0 34px rgba(242,169,59,.6)}}
+  #ring .tag{position:absolute;top:-30px;left:-3px;background:var(--amber);color:#1a1206;font-size:11.5px;
+    font-weight:800;padding:3px 9px;border-radius:6px;white-space:nowrap}
+  #ring .cursor{position:absolute;right:-16px;bottom:-20px;font-size:19px;color:#fff;
+    text-shadow:0 2px 6px rgba(0,0,0,.7);transform:rotate(-8deg)}
+
+  /* ---------- coach overlay ---------- */
+  .coach{position:absolute;z-index:40;top:20px;right:18px;transition:left .45s ease,right .45s ease;width:368px;max-width:calc(100% - 24px);
+    background:rgba(20,25,34,.97);border:1px solid #4a5872;border-radius:16px;
+    box-shadow:0 26px 60px rgba(0,0,0,.65),0 0 0 1px rgba(47,212,196,.12);overflow:hidden}
+  .coach-head{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:grab;user-select:none;
+    background:linear-gradient(90deg,#1e2a3d,#232d3f);border-bottom:1px solid var(--line);touch-action:none}
+  .coach-head:active{cursor:grabbing}
+  .coach-badge{width:30px;height:30px;border-radius:9px;background:var(--teal);color:#06231f;flex:none;
+    display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px}
+  .coach-head .ct{font-weight:800;font-size:15px;line-height:1.15}
+  .coach-head .cs{font-size:11.5px;color:var(--muted)}
+  .coach-head .grip{margin-left:auto;color:var(--muted);font-size:15px;letter-spacing:2px}
+  .coach-head button{background:none;border:1px solid var(--line);color:var(--paper);border-radius:7px;
+    width:27px;height:27px;cursor:pointer;font-size:14px;line-height:1}
+  .coach-body{padding:12px 14px}
+  .coach.min .coach-body{display:none}
+  .goal-row{display:flex;gap:8px}
+  .goal-row input{flex:1;min-width:0;background:#11161f;border:1px solid var(--line);color:var(--paper);
+    border-radius:9px;padding:10px 12px;font-size:14px}
+  .goal-row input:focus{outline:2px solid var(--teal);outline-offset:1px}
+  .goal-row button{background:var(--teal);border:none;color:#06231f;font-weight:800;border-radius:9px;
+    padding:10px 15px;cursor:pointer;font-size:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .chip{background:#232d3f;border:1px solid var(--line);color:var(--paper);border-radius:999px;
+    padding:6px 12px;font-size:12.5px;cursor:pointer}
+  .chip:hover,.chip.active{border-color:var(--teal);color:var(--teal)}
+  .progress-row{display:flex;align-items:center;gap:10px;margin:13px 0 4px}
+  .progress-track{flex:1;height:8px;background:#11161f;border-radius:99px;overflow:hidden}
+  .progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--amber));
+    border-radius:99px;transition:width .5s ease}
+  .progress-txt{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .dots{display:flex;gap:6px;margin:8px 0 2px}
+  .dots span{width:9px;height:9px;border-radius:50%;background:#333f55}
+  .dots span.done{background:var(--green)}
+  .dots span.now{background:var(--amber);box-shadow:0 0 0 3px rgba(242,169,59,.25)}
+
+  .step-card{margin-top:10px;background:#1a222f;border:1px solid var(--line);border-left:4px solid var(--amber);
+    border-radius:12px;padding:12px 14px}
+  .step-kicker{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);font-weight:800}
+  .step-title{font-size:18px;font-weight:800;margin:5px 0 6px;line-height:1.25}
+  .step-text{font-size:14px;line-height:1.6;color:#cdd6e4;margin:0}
+  .step-text b{color:#fff}
+  .coach-say{margin-top:11px;font-size:13.5px;line-height:1.55;color:var(--teal);
+    background:rgba(47,212,196,.08);border:1px solid rgba(47,212,196,.25);border-radius:10px;padding:10px 12px;display:none}
+  .coach-say.show{display:block}
+  .hint-box{margin-top:11px;font-size:13.5px;line-height:1.6;color:#f5d9a8;
+    background:rgba(242,169,59,.09);border:1px solid rgba(242,169,59,.35);border-radius:10px;padding:11px 12px;display:none}
+  .hint-box.show{display:block}
+  .hint-box .hb-t{font-weight:800;color:var(--amber);display:block;margin-bottom:3px}
+  .micro{margin:9px 0 0;padding-left:20px}
+  .micro li{margin:5px 0}
+  .try-it{margin-top:11px;font-size:12.5px;color:var(--muted)}
+  .try-it b{color:var(--amber)}
+
+  .conf-q{margin:13px 0 8px;font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.04em}
+  .conf{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .conf button{border-radius:11px;padding:10px 6px;font-size:14.5px;font-weight:800;cursor:pointer;
+    border:1.5px solid;background:#141a24;color:var(--paper)}
+  .conf button small{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-top:2px}
+  .conf .b-solid{border-color:var(--green)} .conf .b-solid:hover{background:rgba(87,217,119,.14)}
+  .conf .b-shaky{border-color:var(--amber)} .conf .b-shaky:hover{background:rgba(242,169,59,.14)}
+  .conf .b-lost{border-color:var(--red)} .conf .b-lost:hover{background:rgba(255,107,94,.14)}
+  .next-btn{width:100%;margin-top:12px;background:var(--amber);color:#1a1206;border:none;border-radius:11px;
+    padding:13px;font-size:15px;font-weight:800;cursor:pointer;display:none}
+  .next-btn.show{display:block}
+  .log{margin-top:11px;font-size:12px;color:var(--muted);line-height:1.6;max-height:44px;overflow:auto;
+    border-top:1px dashed var(--line);padding-top:10px}
+  .log div::before{content:"› ";color:var(--teal);font-weight:800}
+  .byo{margin-top:10px;font-size:12px;line-height:1.6;color:var(--muted);
+    background:#11161f;border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+  .byo b{color:var(--paper)}
+  .done-card{text-align:left}
+  .done-card .big-check{font-size:34px;color:var(--green);line-height:1}
+  .restart{width:100%;margin-top:12px;background:var(--teal);color:#06231f;border:none;border-radius:11px;
+    padding:13px;font-size:15px;font-weight:800;cursor:pointer}
+
+
+  .bridge{margin-top:12px;background:#11161f;border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+  .bridge h4{margin:0 0 5px;font-size:13.5px}
+  .bridge p{margin:0 0 9px;font-size:12.5px;line-height:1.55;color:var(--muted)}
+  .bridge textarea{width:100%;min-height:86px;resize:vertical;background:#0d121b;border:1px solid var(--line);
+    color:var(--paper);border-radius:9px;padding:9px 10px;font:12.5px/1.5 ui-monospace,monospace}
+  .bridge-btns{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+  .bridge-btns button{border:1px solid var(--line);background:#232d3f;color:var(--paper);border-radius:8px;
+    padding:8px 10px;font-size:12.5px;font-weight:700;cursor:pointer}
+  .bridge-btns button:hover{border-color:var(--teal);color:var(--teal)}
+  .bridge-btns .load{background:var(--teal);color:#06231f;border-color:var(--teal)}
+  .bridge label{display:block;margin:10px 0 5px;font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--muted)}
+  .bridge #promptOut{min-height:104px;border-color:rgba(245,184,65,.45)}
+  .copy-status{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--amber);min-height:18px}
+  .copy-status.ok{color:var(--teal)}
+  .done-toast{position:sticky;top:0;z-index:5;background:#14532d;color:#dcfce7;border:1px solid var(--teal);
+    border-radius:10px;padding:9px 11px;font-size:13px;font-weight:700;margin:8px 0;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+  .done-toast[hidden]{display:none}
+  #doneList li.fresh{background:rgba(47,212,196,.18);border-radius:6px;padding:2px 6px;margin-left:-6px}
+  .bridge input[type=text]{width:100%;background:#0d121b;border:1px solid var(--line);border-radius:8px;
+    color:var(--paper);padding:8px;font-size:13px}
+  .teach-box{margin-top:11px;font-size:13.5px;line-height:1.6;color:#ffd7d2;background:rgba(255,107,94,.1);
+    border:1px solid rgba(255,107,94,.45);border-radius:10px;padding:11px 12px}
+  .teach-box b{color:#fff}
+  .target-note{margin-top:9px;font-size:12px;color:var(--muted)}
+  .target-note b{color:var(--amber)}
+  footer{max-width:1240px;margin:6px auto 34px;padding:0 22px;color:var(--muted);font-size:13px;line-height:1.65}
+  footer b{color:var(--paper)}
+  .routes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+  .route{background:#151b26;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .route h4{margin:0 0 6px;font-size:14px;color:var(--paper)}
+  .route p{margin:0;font-size:12.5px}
+
+
+  /* ClickPath v0.6.3 light mode */
+  body{background-color:#fff8ea;background-image:radial-gradient(1100px 520px at 18% -8%,#ffedd5 0%,transparent 60%),radial-gradient(900px 500px at 95% 0%,#ccfbf1 0%,transparent 55%);color:#1f2933}
+  .sub{color:#52606d}.mock-note{color:#92400e;border-color:#f5b942;background:#fff7e6}
+  footer{color:#52606d}footer b{color:#1f2933}.route{background:#ffffff;border-color:#e5e7eb}.route h4{color:#1f2933}
+  .coach{background:#fffdf7;color:#1f2933;border:1px solid #d97706;box-shadow:0 26px 60px rgba(31,41,51,.28)}
+  .coach-head{background:#fff7e6;border-bottom:1px solid #fde68a}
+  .coach-head .cs,.coach-head .grip{color:#64748b}
+  .coach-head button{border-color:#e5c07b;color:#1f2933;background:#ffffff}
+  .coach-head a.support{border:1px solid #e5c07b;color:#1f2933;background:#ffffff;border-radius:7px;padding:3px 8px;text-decoration:none;font-size:14px;line-height:1.2}
+  .converter{margin-top:12px;border:1px solid #99f6e4;background:#f0fdfa;border-radius:12px;padding:10px}
+  .converter summary{cursor:pointer;font-weight:800;color:#115e59}
+  .converter p{font-size:12.5px;line-height:1.5;color:#334155;margin:7px 0}
+  .converter textarea{width:100%;min-height:76px;resize:vertical;background:#ffffff;border:1px solid #cbd5e1;color:#1f2933;border-radius:9px;padding:8px;font-size:13px}
+  .converter label{display:block;margin:10px 0 5px;font-size:11px;font-weight:800;letter-spacing:.1em;color:#52606d}
+  .cp-section{border:1px solid #e5e7eb;border-radius:12px;padding:11px;margin-top:10px;background:#ffffff}
+  .cp-section>h2{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#0f766e;margin:0 0 9px}
+  .coach label{color:#52606d!important}
+  .goal-row input{background:#ffffff;border-color:#cbd5e1;color:#1f2933}
+  .goal-row button{background:#14b8a6;color:#042f2e}
+  .chip{background:#f1f5f9;border-color:#cbd5e1;color:#1f2933}
+  .chip:hover,.chip.active{border-color:#0f766e;color:#0f766e;background:#f0fdfa}
+  .bridge{background:#fffbeb;border-color:#fde68a}.bridge p{color:#52606d}
+  .bridge textarea,.bridge input[type=text]{background:#ffffff;border-color:#cbd5e1;color:#1f2933}
+  .bridge-btns button{background:#f1f5f9;border-color:#cbd5e1;color:#1f2933}
+  .bridge-btns button:hover{border-color:#0f766e;color:#0f766e}
+  .bridge-btns .load{background:#14b8a6;color:#042f2e;border-color:#0f766e}
+  .copy-status{color:#92400e}.copy-status.ok{color:#0f766e}
+  .done-toast{background:#dcfce7;color:#14532d;border-color:#16a34a;box-shadow:0 8px 24px rgba(31,41,51,.16)}
+  #doneList li.fresh{background:#ccfbf1}
+  .progress-track{background:#e5e7eb}.progress-txt{color:#64748b}.dots span{background:#cbd5e1}
+  .step-card{background:#ffffff;border-color:#e5e7eb;border-left-color:#f59e0b}
+  .step-title{color:#111827}.step-text{color:#334155}.step-text b{color:#111827}
+  .coach-say{color:#115e59;background:#f0fdfa;border-color:#99f6e4}
+  .hint-box{color:#713f12;background:#fffbeb;border-color:#fcd34d}.hint-box .hb-t{color:#92400e}
+  .conf-q{color:#52606d}.conf button{background:#ffffff;color:#1f2933}.conf button small{color:#64748b}
+  .log{color:#64748b;border-top-color:#e5e7eb}.byo{background:#f8fafc;border-color:#e5e7eb;color:#52606d}.byo b{color:#1f2933}
+  .teach-box{color:#7f1d1d;background:#fef2f2;border-color:#fca5a5}.teach-box b{color:#991b1b}
+  .target-note{color:#64748b}.target-note b{color:#92400e}
+  .walk-controls{display:flex;gap:8px;margin-top:10px}
+  .walk-controls button{flex:1;border-radius:10px;padding:9px 6px;font-weight:800;cursor:pointer;border:1px solid #cbd5e1;background:#f1f5f9;color:#1f2933}
+  .walk-controls button:disabled{opacity:.45;cursor:default}
+  .walk-controls #btnPause{background:#ccfbf1;border-color:#14b8a6;color:#134e4a}
+  .walk-controls #btnBack,#btnBackDone{background:#0f766e;border-color:#0f766e;color:#fff;font-size:14px;padding:11px 6px}
+  .walk-controls #btnWrong{background:#fff7e6;border-color:#d97706;color:#92400e}
+  .paused-note{background:#fef3c7;border:1px solid #f59e0b;color:#92400e;border-radius:9px;padding:8px;font-size:12.5px;font-weight:700;margin-top:9px}
+  @media (min-width:681px){ .stage{min-height:1210px} }
+  @media (max-width:900px){
+    .appbody{grid-template-columns:150px 1fr 170px}
+    .coach{width:340px}
+  }
+  @media (max-width:680px){
+    header.top{padding:20px 16px 4px}
+    .stage-wrap{padding:0 12px}
+    footer{padding:0 16px}
+    .appbody{grid-template-columns:118px 1fr;min-height:380px}
+    .side.right{grid-column:1/-1;border-left:none;border-top:1px solid var(--line)}
+    .canvas{min-height:380px}
+    .coach{position:relative;top:auto;right:auto;width:100%;max-width:none;margin-top:12px}
+    .routes{grid-template-columns:1fr}
+    .toolbar .hint{display:none}
+  }
+.step0-hint{font-size:12.5px;line-height:1.5;color:#475569;background:#fffbeb;border:1px solid #f5b942;border-radius:9px;padding:8px 10px;margin:8px 0}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="eyebrow">ClickPath · Mock</div>
+  <h1>Use any AI you want.<br>We'll show you <span class="hl">exactly where to click.</span></h1>
+  <p class="sub">You keep the mouse. Your AI makes the plan; ClickPath points at the exact
+  button, logs each step as you click it, and checks how solid you feel — so you finish with the project
+  <em>and</em> the skill.</p>
+  <span class="mock-note">Mock — the app window below is simulated. Click a ringed button and watch the step complete itself.</span>
+</header>
+
+<div class="stage-wrap">
+  <div class="stage" id="stage">
+
+    <!-- simulated creative app -->
+    <div class="appwin" id="appwin">
+      <div class="titlebar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="name"><b>Rig Studio</b> — untitled character (simulated app)</span>
+      </div>
+      <div class="toolbar">
+        <button class="tbtn primary" id="importBtn">⬆ Import art</button>
+        <button class="tbtn" id="saveBtn">Save</button>
+        <button class="tbtn" id="undoBtn">Undo</button>
+        <span class="spacer"></span>
+        <span class="hint">Your hands stay on the controls. The coach only points.</span>
+      </div>
+
+      <div class="appbody">
+        <aside class="side">
+          <h3>Layers</h3>
+          <div class="layer" data-layer="hair"><span class="sw" style="background:#5b4a8a"></span>Hair<span class="eye">◉</span></div>
+          <div class="layer" data-layer="eyes" id="eyeLayer"><span class="sw" style="background:#2fd4c4"></span>Eyes<span class="eye">◉</span></div>
+          <div class="layer" data-layer="mouth" id="mouthLayer"><span class="sw" style="background:#ff8fa3"></span>Mouth<span class="eye">◉</span></div>
+          <div class="layer" data-layer="arm" id="armLayer"><span class="sw" style="background:#f2a93b"></span>Arm R<span class="eye">◉</span></div>
+          <div class="layer" data-layer="body"><span class="sw" style="background:#4a6fa5"></span>Body<span class="eye">◉</span></div>
+        </aside>
+
+        <main class="canvas" id="canvas">
+          <div class="placeholder"><span class="big">▦</span>No art yet.<br>Import your character to begin.</div>
+          <svg id="charSvg" viewBox="0 0 300 340" role="img" aria-label="Simulated character">
+            <g id="armGroup" style="transform-origin:228px 218px">
+              <path d="M228 218 Q268 200 274 158" stroke="#f0c297" stroke-width="26" fill="none" stroke-linecap="round"/>
+              <circle cx="275" cy="150" r="17" fill="#f0c297"/>
+            </g>
+            <path d="M78 340 Q84 252 150 246 Q216 252 222 340 Z" fill="#33507e"/>
+            <path d="M78 340 Q84 252 150 246 Q216 252 222 340 Z" fill="none" stroke="#22385c" stroke-width="4"/>
+            <circle cx="150" cy="150" r="86" fill="#f6cf9f"/>
+            <path d="M64 148 Q58 58 150 56 Q242 58 236 148 Q228 96 196 88 Q210 118 196 108 Q168 76 118 86 Q76 94 64 148Z" fill="#5b4a8a"/>
+            <g id="eyeL" style="transform-origin:116px 156px">
+              <ellipse cx="116" cy="156" rx="15" ry="19" fill="#fff"/>
+              <circle cx="116" cy="158" r="8.5" fill="#26324a"/>
+              <circle cx="119" cy="154" r="3" fill="#fff"/>
+            </g>
+            <g id="eyeR" style="transform-origin:184px 156px">
+              <ellipse cx="184" cy="156" rx="15" ry="19" fill="#fff"/>
+              <circle cx="184" cy="158" r="8.5" fill="#26324a"/>
+              <circle cx="187" cy="154" r="3" fill="#fff"/>
+            </g>
+            <path d="M98 128 Q116 120 134 128" stroke="#4a3a6e" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path d="M166 128 Q184 120 202 128" stroke="#4a3a6e" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <ellipse id="mouthShape" cx="150" cy="202" rx="17" ry="6" fill="#b8546a"/>
+            <circle cx="96" cy="190" r="11" fill="#f2a0a0" opacity=".55"/>
+            <circle cx="204" cy="190" r="11" fill="#f2a0a0" opacity=".55"/>
+          </svg>
+        </main>
+
+        <aside class="side right">
+          <h3>Parameters</h3>
+          <div id="paramArea">
+            <p class="empty-note" id="paramEmpty">No parameters yet. A parameter is a slider that moves one part of your character.</p>
+          </div>
+          <button class="tbtn" id="paramBtn" style="width:100%">+ Add parameter</button>
+          <div class="keyrow">
+            <button class="tbtn" id="keyBtn">◆ Set keyframe</button>
+            <button class="tbtn" id="playBtn">▶ Preview</button>
+          </div>
+          <div class="keys-done" id="keysDone"></div>
+        </aside>
+      </div>
+
+      <div class="timeline">
+        <span class="tlabel">Timeline</span>
+        <div class="track" id="track"></div>
+        <span class="tlabel" id="frameLabel">frame 0</span>
+      </div>
+    </div>
+
+    <div id="ring"><span class="tag" id="ringTag">Click here</span><span class="cursor">➤</span></div>
+
+    <!-- coach overlay -->
+    <section class="coach" id="coach" aria-label="ClickPath overlay">
+      <div class="coach-head" id="coachHead">
+        <div class="coach-badge">◎</div>
+        <div>
+          <div class="ct">ClickPath v0.6.3</div>
+          <div class="cs">light mode · drag me anywhere</div>
+        </div>
+        <span class="grip">⠿</span>
+        <a class="support" id="supportLink" href="https://sites.google.com/view/clickpath-support" target="_blank" rel="noopener noreferrer" title="Support and about ClickPath" aria-label="Support and about ClickPath">ⓘ</a>
+        <button id="minBtn" title="Minimise" aria-label="Minimise ClickPath">–</button>
+      </div>
+      <div class="coach-body">
+        <section class="cp-section" id="sectionGoal"><h2>1 · Your goal</h2>
+        <p class="step0-hint"><b>Step 0:</b> First isolate what you want to learn. Ask Chat, a mentor, or YouTube “how do I make a VTuber?” to get the big picture, then pick one concrete goal here. Already have steps? Convert them below.</p>
+        <label for="goalInput" style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--muted)">GOAL</label>
+        <div class="goal-row" style="margin-top:7px">
+          <input id="goalInput" value="Make my character blink" autocomplete="off">
+          <button id="planBtn">Plan it</button>
+        </div>
+        <div class="chips" id="chips">
+          <button class="chip active" data-goal="blink">First blink</button>
+          <button class="chip" data-goal="wave">Wave hello</button>
+          <button class="chip" data-goal="mouth">Mouth shapes</button>
+        </div>
+
+
+        <div class="bridge" id="bridge">
+          <h4>Paste a plan from your AI</h4>
+          <p>Free chat works: copy the prompt, ask your AI, paste its answer back.
+          ClickPath reads each step's target words and rings the matching button.
+          Plans stop as soon as your goal is reached — want to go further? Type a
+          follow-up goal above and copy a fresh prompt for the next steps.</p>
+          <textarea id="pastePlan" placeholder="Paste JSON steps or a numbered list here…" aria-label="Paste a plan from your AI"></textarea>
+          <div class="bridge-btns">
+            <button id="copyPromptBtn" type="button">Copy prompt for your AI</button>
+            <button id="loadPlanBtn" class="load" type="button">Load pasted plan</button>
+            <button id="demoPlanBtn" type="button">Try demo plan</button>
+          </div>
+          <label for="promptOut">PROMPT FOR YOUR AI — TAP THE BOX, SELECT ALL, COPY</label>
+          <textarea id="promptOut" readonly aria-label="Generated prompt for your AI"></textarea>
+          <div class="copy-status" id="copyStatus" aria-live="polite"></div>
+        </div>
+        <details class="converter" id="converterBox" open>
+          <summary>Convert steps I already have</summary>
+          <p>Already have numbered steps from ChatGPT or another AI? Paste them here. ClickPath makes a converter prompt; send that to your AI, then paste its JSON answer into “Paste a plan from your AI” above.</p>
+          <label for="existingSteps">STEPS YOU ALREADY HAVE</label>
+          <textarea id="existingSteps" placeholder="1. Open Create&#10;2. Name the project&#10;3. …"></textarea>
+          <div class="bridge-btns"><button id="copyConverterBtn" type="button">Copy converter prompt</button></div>
+          <label for="converterPromptOut">CONVERTER PROMPT FOR YOUR AI</label>
+          <textarea id="converterPromptOut" readonly aria-label="Generated converter prompt for your AI"></textarea>
+          <div class="copy-status" id="convertStatus" aria-live="polite"></div>
+        </details></section>
+        <section class="cp-section" id="sectionProgress"><h2>2 · Your progress</h2>
+        <div class="bridge" style="margin-top:0">
+          <div class="done-toast" id="doneToast" role="status" aria-live="polite" hidden></div>
+          <h4 style="margin-top:14px" id="doneHeading">✓ Done so far (0)</h4>
+          <div id="doneList"></div>
+          <label for="manualDone">ADD A DONE STEP YOURSELF</label>
+          <input type="text" id="manualDone" placeholder="e.g. Opened the Scratch editor">
+          <div class="bridge-btns"><button id="manualDoneBtn" type="button">✓ Log it</button></div>
+          <label for="whereNote">TELL CLICKPATH WHERE YOU ARE</label>
+          <textarea id="whereNote" style="min-height:44px" placeholder="e.g. Project already opened and named"></textarea>
+          <div class="bridge-btns">
+            <button id="saveWhereBtn" type="button">Save where I am</button>
+            <button id="clearDoneBtn" type="button">Clear done log</button>
+          </div>
+          <p style="margin-top:8px">Completed steps and this note are added to your next copied prompt,
+          so your AI starts from here and does not repeat them.</p>
+        </div></section>
+        <section class="cp-section" id="sectionFollow"><h2>3 · Follow your plan</h2>
+        <div class="progress-row">
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="progress-txt" id="progressTxt">Step 1 of 6</div>
+        </div>
+        <div class="dots" id="dots"></div>
+
+        <div id="stepArea"></div>
+
+        <div class="log" id="log" aria-live="polite"></div>
+
+        <div class="byo"><b>Bring your own AI</b> — free chat works through the paste bridge, your account, your bill. ClickPath interprets the plan, rings the control, and tracks progress. Not another AI to learn.</div>
+        </section>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<footer>
+  <b>How the real one overlays other sites and apps</b> — three honest routes, in order of reach:
+  <div class="routes">
+    <div class="route"><h4>1 · Browser extension</h4>
+      <p>A content script injects this panel into web pages you allow, reads the page structure,
+      and rings the real button. Works on sites, not desktop apps. Permission per site, revocable.</p></div>
+    <div class="route"><h4>2 · Bookmarklet</h4>
+      <p>One click in your bookmarks bar drops ClickPath onto the page you're on. No install,
+      no store review — but some sites block injected scripts, and it can't follow you across pages.</p></div>
+    <div class="route"><h4>3 · Desktop overlay</h4>
+      <p>An always-on-top window (Electron/Tauri) that floats over any app, with screen capture
+      only when you approve it. This is the version that can coach inside Cubism-style desktop tools.</p></div>
+  </div>
+</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+// Support/about page. Replace this placeholder with the real Google Sites URL.
+const SUPPORT_URL = "https://sites.google.com/view/clickpath-support";
+const stage=$("stage"), ring=$("ring"), ringTag=$("ringTag"), coach=$("coach");
+
+/* ---------------- simulated character state ---------------- */
+const sim = { imported:false, layer:null, param:null, paramVal:0, keys:[], playing:false, anim:null };
+function applyChar(){
+  const v = sim.paramVal;
+  if(sim.param==="Blink"){
+    const s = Math.max(0.06, 1-v);
+    $("eyeL").style.transform = `scaleY(${s})`;
+    $("eyeR").style.transform = `scaleY(${s})`;
+  }
+  if(sim.param==="Wave"){
+    $("armGroup").style.transform = `rotate(${-v*38}deg)`;
+  }
+  if(sim.param==="Mouth open"){
+    $("mouthShape").setAttribute("ry", String(6+v*20));
+    $("mouthShape").setAttribute("rx", String(17-v*5));
+  }
+  const pv=$("paramVal"); if(pv) pv.textContent=v.toFixed(2);
+  const sl=$("paramSlider"); if(sl && document.activeElement!==sl) sl.value=v;
+}
+function setParam(name){
+  sim.param=name; sim.paramVal=0;
+  $("paramArea").innerHTML =
+    `<div class="param" id="paramCard">
+       <div class="plabel"><span>${name}</span><span class="pval" id="paramVal">0.00</span></div>
+       <input type="range" id="paramSlider" min="0" max="1" step="0.01" value="0" aria-label="${name} slider">
+       <div class="ends"><span>0 · rest</span><span>1 · full</span></div>
+     </div>`;
+  $("paramSlider").addEventListener("input", e=>{ sim.paramVal=parseFloat(e.target.value); applyChar(); });
+  applyChar();
+}
+function addKeyframe(){
+  const pct = 12 + sim.keys.length*34;
+  sim.keys.push(sim.paramVal);
+  const k=document.createElement("span"); k.className="kf"; k.style.left=pct+"%";
+  $("track").appendChild(k);
+  $("keysDone").textContent = "◆ " + sim.keys.length + " keyframe" + (sim.keys.length>1?"s":"") + " set";
+  $("frameLabel").textContent = "frame " + (sim.keys.length*12);
+}
+function playPreview(){
+  if(sim.playing) return; sim.playing=true;
+  const t0=performance.now(), dur=2400;
+  const tick=t=>{
+    const p=((t-t0)%dur)/dur;
+    sim.paramVal = p<0.5 ? (p*2) : (2-p*2);
+    sim.paramVal = Math.sin(sim.paramVal*Math.PI/2);
+    applyChar();
+    if(t-t0<dur*2) sim.anim=requestAnimationFrame(tick);
+    else { sim.paramVal=0; applyChar(); sim.playing=false; }
+  };
+  sim.anim=requestAnimationFrame(tick);
+}
+function resetSim(){
+  sim.imported=false; sim.layer=null; sim.param=null; sim.paramVal=0; sim.keys=[]; sim.playing=false;
+  if(sim.anim) cancelAnimationFrame(sim.anim);
+  $("canvas").classList.remove("has-art");
+  document.querySelectorAll(".layer").forEach(l=>l.classList.remove("sel"));
+  $("paramArea").innerHTML='<p class="empty-note" id="paramEmpty">No parameters yet. A parameter is a slider that moves one part of your character.</p>';
+  $("track").innerHTML=""; $("keysDone").textContent=""; $("frameLabel").textContent="frame 0";
+  $("eyeL").style.transform=""; $("eyeR").style.transform="";
+  $("armGroup").style.transform=""; $("mouthShape").setAttribute("ry","6"); $("mouthShape").setAttribute("rx","17");
+}
+
+/* ---------------- lesson plans ---------------- */
+const PLANS = {
+  blink:{ goal:"Make my character blink", param:"Blink", steps:[
+    {target:"importBtn", tag:"Import art", title:"Import your art",
+     text:"Click <b>Import art</b> and pick your character file. Nothing moves yet — this just puts your drawing on the canvas.",
+     hint:"Your art file is the layered drawing you made (PSD or PNG). If a dialog asks about layer size, accept the defaults for now.",
+     micro:["Find the amber <b>Import art</b> button, top-left of the app.","Click it once.","Choose your character file and confirm.","You should see your character standing on the canvas."],
+     act:()=>{ sim.imported=true; $("canvas").classList.add("has-art"); }},
+    {target:"eyeLayer", tag:"Eyes layer", title:"Select the Eyes layer",
+     text:"In the Layers panel, click <b>Eyes</b>. Whatever you select is what the next slider will move — selecting first is the whole trick.",
+     hint:"Layers are the stacked pieces of your drawing. The blink only moves the eyes, so only the Eyes layer gets selected.",
+     micro:["Look at the Layers list on the left.","Find the row labelled <b>Eyes</b> with the teal square.","Click that row once.","It should light up with a teal outline."],
+     act:()=>selectLayer("eyes")},
+    {target:"paramBtn", tag:"Add parameter", title:"Add a Blink parameter",
+     text:"Click <b>+ Add parameter</b>. A parameter is just a slider: 0 means eyes open, 1 means eyes shut. You'll teach it both ends.",
+     hint:"Think of the slider as a dimmer switch for the eyelids. You are not animating yet — you are building the switch.",
+     micro:["Find <b>Parameters</b> on the right.","Click <b>+ Add parameter</b>.","A slider named <b>Blink</b> appears.","Leave it at 0 for the next step."],
+     act:()=>setParam("Blink")},
+    {target:"keyBtn", tag:"Set keyframe", title:"Keyframe the open eyes",
+     text:"Slider still at <b>0</b>, eyes open. Click <b>◆ Set keyframe</b> to pin this pose down. A keyframe is a saved pose the app remembers.",
+     hint:"Two saved poses — open and shut — are all a blink needs. The app fills in the movement between them.",
+     micro:["Check the Blink slider reads <b>0.00</b>.","Click <b>◆ Set keyframe</b>.","A diamond appears on the timeline below."],
+     act:()=>addKeyframe()},
+    {target:"paramSlider", tag:"Drag to 1", title:"Close the eyes, keyframe again",
+     text:"Drag the <b>Blink</b> slider all the way to <b>1</b> and watch the eyes shut. Then click <b>◆ Set keyframe</b> once more.",
+     hint:"If the eyes squash strangely, that's fine for a first blink — shape polish comes later, motion first.",
+     micro:["Grab the Blink slider handle.","Drag it fully right, to <b>1.00</b>.","Eyes should be shut on the canvas.","Click <b>◆ Set keyframe</b> for the second diamond."],
+     act:()=>{ sim.paramVal=1; applyChar(); addKeyframe(); }},
+    {target:"playBtn", tag:"Preview", title:"Preview your blink",
+     text:"Click <b>▶ Preview</b>. The app moves between your two saved poses — that in-between motion is the blink you just built.",
+     hint:"Too slow or too fast is a timing fix, not a rebuild. You already own the hard part: the two poses.",
+     micro:["Click <b>▶ Preview</b> on the right.","Watch the eyes, not the slider.","That movement is yours — you set both ends."],
+     act:()=>playPreview()},
+  ]},
+  wave:{ goal:"Make my character wave hello", param:"Wave", steps:[
+    {target:"importBtn", tag:"Import art", title:"Import your art",
+     text:"Click <b>Import art</b> and pick your character file. The wave moves one arm, so the arm needs to be its own layer.",
+     hint:"If your arm is painted onto the body layer, it can't wave on its own — separate layers are what make rigging possible.",
+     micro:["Click the amber <b>Import art</b> button.","Choose your character file.","Confirm — character appears on canvas."],
+     act:()=>{ sim.imported=true; $("canvas").classList.add("has-art"); }},
+    {target:"armLayer", tag:"Arm R layer", title:"Select the Arm R layer",
+     text:"Click <b>Arm R</b> in Layers. Only this piece will move; the rest of the character stays put.",
+     hint:"Selecting first, moving second. That order prevents most beginner rigging accidents.",
+     micro:["Find <b>Arm R</b> in the Layers list.","Click it once.","Teal outline means it's selected."],
+     act:()=>selectLayer("arm")},
+    {target:"paramBtn", tag:"Add parameter", title:"Add a Wave parameter",
+     text:"Click <b>+ Add parameter</b>. This slider will swing the arm: 0 is arm down, 1 is arm raised.",
+     hint:"One slider, one job. A wave is just the arm visiting two poses and coming back.",
+     micro:["Click <b>+ Add parameter</b> on the right.","A <b>Wave</b> slider appears.","Leave it at 0."],
+     act:()=>setParam("Wave")},
+    {target:"keyBtn", tag:"Set keyframe", title:"Keyframe the resting arm",
+     text:"Slider at <b>0</b>, arm down. Click <b>◆ Set keyframe</b> to save the resting pose.",
+     hint:"Every movement needs a home pose to return to. This is the wave's home.",
+     micro:["Slider reads <b>0.00</b>.","Click <b>◆ Set keyframe</b>.","Diamond lands on the timeline."],
+     act:()=>addKeyframe()},
+    {target:"paramSlider", tag:"Drag to 1", title:"Raise the arm, keyframe again",
+     text:"Drag <b>Wave</b> to <b>1</b> so the arm lifts, then <b>◆ Set keyframe</b>. Two poses: down and up.",
+     hint:"Raise it a little less than feels right — exaggerated arms look rubbery in motion.",
+     micro:["Drag the Wave slider to <b>1.00</b>.","Arm lifts on the canvas.","Click <b>◆ Set keyframe</b> again."],
+     act:()=>{ sim.paramVal=1; applyChar(); addKeyframe(); }},
+    {target:"playBtn", tag:"Preview", title:"Preview the wave",
+     text:"Click <b>▶ Preview</b> and watch the arm swing between your two poses. That's a wave.",
+     hint:"A friendlier wave is usually two small swings, not one big one — timing, later.",
+     micro:["Click <b>▶ Preview</b>.","Watch the arm.","You built that motion from two poses."],
+     act:()=>playPreview()},
+  ]},
+  mouth:{ goal:"Set up mouth shapes for talking", param:"Mouth open", steps:[
+    {target:"importBtn", tag:"Import art", title:"Import your art",
+     text:"Click <b>Import art</b>. Talking needs the mouth on its own layer so it can open without dragging the face.",
+     hint:"Mouth shapes are how a character looks like it's speaking. One slider will drive open and closed.",
+     micro:["Click <b>Import art</b>, top-left.","Pick your character file.","Character appears on canvas."],
+     act:()=>{ sim.imported=true; $("canvas").classList.add("has-art"); }},
+    {target:"mouthLayer", tag:"Mouth layer", title:"Select the Mouth layer",
+     text:"Click <b>Mouth</b> in Layers. This is the only piece the talking slider will move.",
+     hint:"Eyes, hair, body — untouched. Selecting the mouth first keeps the rest of the face still.",
+     micro:["Find <b>Mouth</b> in Layers.","Click it once.","Teal outline confirms selection."],
+     act:()=>selectLayer("mouth")},
+    {target:"paramBtn", tag:"Add parameter", title:"Add a Mouth open parameter",
+     text:"Click <b>+ Add parameter</b>. 0 is mouth closed, 1 is fully open — every talking shape lives between.",
+     hint:"Real speech is mostly half-open. The slider's middle matters as much as its ends.",
+     micro:["Click <b>+ Add parameter</b>.","A <b>Mouth open</b> slider appears.","Leave it at 0."],
+     act:()=>setParam("Mouth open")},
+    {target:"keyBtn", tag:"Set keyframe", title:"Keyframe the closed mouth",
+     text:"Slider at <b>0</b>. Click <b>◆ Set keyframe</b> to save the closed, resting mouth.",
+     hint:"Closed is the pose the mouth returns to between words.",
+     micro:["Slider reads <b>0.00</b>.","Click <b>◆ Set keyframe</b>.","Diamond on the timeline."],
+     act:()=>addKeyframe()},
+    {target:"paramSlider", tag:"Drag to 1", title:"Open the mouth, keyframe again",
+     text:"Drag <b>Mouth open</b> to <b>1</b>, then <b>◆ Set keyframe</b>. Closed and open: the two ends of talking.",
+     hint:"If fully open looks like a yawn, that's okay — you'll rarely push it past halfway while talking.",
+     micro:["Drag the slider to <b>1.00</b>.","Mouth opens on canvas.","Click <b>◆ Set keyframe</b> again."],
+     act:()=>{ sim.paramVal=1; applyChar(); addKeyframe(); }},
+    {target:"playBtn", tag:"Preview", title:"Preview the talking motion",
+     text:"Click <b>▶ Preview</b>. Open, closed, open — that's the motion under every spoken line.",
+     hint:"Syncing to a voice track is a later step. The mechanism is already yours.",
+     micro:["Click <b>▶ Preview</b>.","Watch the mouth.","Two poses did all of that."],
+     act:()=>playPreview()},
+  ]}
+};
+function selectLayer(name){
+  sim.layer=name;
+  document.querySelectorAll(".layer").forEach(l=>l.classList.toggle("sel", l.dataset.layer===name));
+}
+
+/* ---------------- coach engine ---------------- */
+let planKey="blink", stepIdx=0, mode="step", acted=false, shakyCount=0, lostCount=0, userDragged=false;
+let paused=false, completionHistory=[], autoPending=false;
+const stepArea=$("stepArea"), logEl=$("log");
+/* completed-steps log (v0.5.0), persisted per origin */
+const DONE_KEY="coach-done-v1:"+(location.origin||"mock");
+let doneEntries=[], whereNote="";
+try{const rec=JSON.parse(localStorage.getItem(DONE_KEY)||"null");
+  if(rec){doneEntries=Array.isArray(rec.entries)?rec.entries:[];whereNote=rec.note||"";}}catch(e){}
+function persistDone(){try{localStorage.setItem(DONE_KEY,JSON.stringify({entries:doneEntries,note:whereNote,savedAt:Date.now()}));}catch(e){}}
+function doneContext(){
+  if(!doneEntries.length&&!whereNote.trim())return "";
+  const lines=["Already done, do not repeat:"];
+  if(doneEntries.length)doneEntries.forEach(e=>lines.push(`- ${e.goal?`Goal "${e.goal}": `:""}${e.title}${e.target?` (target: ${e.target})`:""}`));
+  else lines.push("- (no completed steps logged)");
+  const last=doneEntries[doneEntries.length-1];
+  lines.push("Current state: "+(whereNote.trim()||`Last completed step was "${last?last.title:""}".`));
+  lines.push("Start from the current state. Do not include steps that repeat anything already done above.");
+  return lines.join("\n")+"\n\n";
+}
+let freshDoneAt=0, doneToastTimer=null;
+function showDoneToast(msg){
+  const t=$("doneToast"); if(!t)return;
+  t.textContent=msg; t.hidden=false;
+  clearTimeout(doneToastTimer);
+  doneToastTimer=setTimeout(()=>{t.hidden=true;},7000);
+}
+function confirmLogged(entry,wasNew){
+  freshDoneAt=entry.at;
+  renderDoneLog();
+  if(typeof showPrompt==="function")showPrompt(); // prompt regenerates instantly, with the new entry
+  showDoneToast(`${wasNew?"✓ Logged:":"✓ Already logged:"} ${entry.title} — Done so far (${doneEntries.length}). Your next prompt includes it.`);
+  log(`${wasNew?"Logged":"Already logged"}: ${entry.title} (Done so far: ${doneEntries.length})`);
+}
+function renderDoneLog(){
+  const box=$("doneList"); if(!box)return;
+  const head=$("doneHeading");
+  if(head)head.textContent=`✓ Done so far (${doneEntries.length})`;
+  if(!doneEntries.length){box.innerHTML='<p style="margin:0">Nothing logged yet. Finish a step with Solid or Next, or add one yourself below, and it lands here.</p>';return;}
+  box.innerHTML="<ul style=\"margin:6px 0;padding-left:18px;font-size:12.5px;line-height:1.55\">"+
+    doneEntries.slice(-12).map(e=>`<li${e.at===freshDoneAt?' class="fresh"':""}>✓ ${esc(e.title)}${e.target?` — ${esc(e.target)}`:""}<br><span style="color:var(--muted)">${esc(e.goal||"")} · ${new Date(e.at).toLocaleString()}</span></li>`).join("")+"</ul>";
+}
+function recordCompleted(){
+  const s=step(); if(!s||mode!=="step")return;
+  const target=(s.targetSpec&&(s.targetSpec.text||s.targetSpec.aria))||s.tag||s.target||"";
+  const entry={goal:plan().goal,title:s.title.replace(/<[^>]+>/g,""),target:String(target).replace(/<[^>]+>/g,""),
+    origin:location.origin||"mock",at:Date.now()};
+  const last=doneEntries[doneEntries.length-1];
+  if(last&&last.goal===entry.goal&&last.title===entry.title&&last.target===entry.target){
+    confirmLogged(last,false); return {entry:last,wasNew:false};
+  }
+  doneEntries=[...doneEntries,entry].slice(-100);
+  persistDone(); confirmLogged(entry,true);
+  return {entry,wasNew:true};
+}
+function addManualDone(title){
+  title=String(title||"").trim();
+  if(!title){setCopyStatus("Type the done step first, then Log it.",false);return null;}
+  const entry={goal:$("goalInput").value.trim(),title,target:"",
+    origin:location.origin||"mock",at:Date.now()};
+  const last=doneEntries[doneEntries.length-1];
+  if(last&&last.goal===entry.goal&&last.title===entry.title&&last.target===entry.target){
+    confirmLogged(last,false); return last;
+  }
+  doneEntries=[...doneEntries,entry].slice(-100);
+  persistDone(); confirmLogged(entry,true);
+  return entry;
+}
+
+function log(msg){
+  const d=document.createElement("div"); d.textContent=msg;
+  logEl.prepend(d);
+  while(logEl.children.length>4) logEl.lastChild.remove();
+}
+function plan(){ return PLANS[planKey]; }
+function step(){ return plan().steps[stepIdx]; }
+
+function placeRing(){
+  if(mode!=="step"||paused){ ring.classList.remove("on"); return; }
+  const el=stepElement(step());
+  if(!el){ ring.classList.remove("on"); return; }
+  const sr=stage.getBoundingClientRect(), er=el.getBoundingClientRect(), pad=7;
+  ring.style.left=(er.left-sr.left-pad)+"px";
+  ring.style.top=(er.top-sr.top-pad)+"px";
+  ring.style.width=(er.width+pad*2)+"px";
+  ring.style.height=(er.height+pad*2)+"px";
+  ringTag.textContent=step().tag;
+  ringTag.style.top = (er.top-sr.top<96) ? "calc(100% + 8px)" : "-30px";
+  if(window.innerWidth>680 && !userDragged){
+    const targetOnRight = (er.left+er.width/2) > (sr.left+sr.width*0.55);
+    if(targetOnRight){ coach.style.left="18px"; coach.style.right="auto"; }
+    else { coach.style.right="18px"; coach.style.left="auto"; }
+  }
+  ring.classList.add("on");
+}
+window.addEventListener("resize", placeRing);
+
+function renderProgress(){
+  const total=plan().steps.length;
+  const done = mode==="done" ? total : stepIdx;
+  $("progressFill").style.width=(done/total*100)+"%";
+  $("progressTxt").textContent = mode==="done" ? "Milestone complete" : `Step ${stepIdx+1} of ${total}`;
+  $("dots").innerHTML = plan().steps.map((_,i)=>
+    `<span class="${i<done?"done":(i===stepIdx&&mode!=="done"?"now":"")}"></span>`).join("");
+}
+
+function renderStep(say){
+  mode="step"; acted=false;
+  const s=step();
+  stepArea.innerHTML=`
+    <div class="step-card">
+      <div class="step-kicker">Step ${stepIdx+1} · ${plan().goal}</div>
+      <div class="step-title">${s.title}</div>
+      <p class="step-text">${s.text}</p>
+      <div class="coach-say ${say?"show":""}" id="coachSay">${say||""}</div>
+      <div class="hint-box" id="hintBox"></div><div id="teachArea"></div>
+    </div>
+    <p class="conf-q">How did that feel?</p>
+    <div class="conf">
+      <button class="b-solid" id="btnSolid">Solid<small>got it, next</small></button>
+      <button class="b-shaky" id="btnShaky">Shaky<small>sort of?</small></button>
+      <button class="b-lost" id="btnLost">Lost<small>break it down</small></button>
+    </div>
+    <div class="paused-note" id="pausedNote" ${paused?"":"hidden"}>Paused — the ring is hidden. Resume when you are ready.</div>
+    <div class="walk-controls">
+      <button id="btnPause" type="button">${paused?"Resume":"Pause"}</button>
+      <button id="btnUndo" type="button" ${completionHistory.length?"":"disabled"}>Undo step</button>
+      <button id="btnWrong" type="button" ${paused||!stepElement(s)?"disabled":""}>Wrong button ringed</button>
+    </div>
+    <div class="walk-controls">
+      <button id="btnBack" type="button" ${completionHistory.length||stepIdx>0?"":"disabled"}>← Back a step</button>
+      <button id="btnNext" type="button" style="background:var(--amber);border-color:#d97706">Next step →</button>
+    </div>`;
+  $("btnSolid").onclick=onSolid;
+  $("btnShaky").onclick=onShaky;
+  $("btnLost").onclick=onLost;
+  $("btnNext").onclick=()=>advance();
+  $("btnPause").onclick=()=>setPaused(!paused);
+  $("btnUndo").onclick=undoStep;
+  $("btnWrong").onclick=startCorrection;
+  $("btnBack").onclick=backStep;
+  renderProgress();
+  updateTeachBox();
+  requestAnimationFrame(placeRing);
+  setTimeout(placeRing,540);
+}
+
+function doAction(){
+  if(acted) return; acted=true;
+  try{ step().act(); }catch(e){}
+  setTimeout(placeRing,60);
+}
+function showHint(html){
+  const h=$("hintBox"); if(!h) return;
+  h.innerHTML=html; h.classList.add("show");
+  setTimeout(placeRing,60);
+}
+function showNext(label){
+  const n=$("btnNext"); if(!n) return;
+  n.textContent=label||"Next step →"; n.classList.add("show");
+}
+function onSolid(){
+  doAction();
+  log(`Step ${stepIdx+1} solid — moving at your pace.`);
+  advance("Clean. Next one is the same shape: one control, one job.");
+}
+function onShaky(){
+  doAction(); shakyCount++;
+  showHint(`<span class="hb-t">No problem — here's the why behind it</span>${step().hint}`);
+  showNext("Okay, that makes sense — next step →");
+  log(`Step ${stepIdx+1} shaky — ClickPath added the reasoning, slowed the pace.`);
+}
+function onLost(){
+  lostCount++;
+  const items=step().micro.map(m=>`<li>${m}</li>`).join("");
+  showHint(`<span class="hb-t">One piece at a time</span>
+    <ol class="micro">${items}</ol>
+    <p style="margin:10px 0 0">In the real overlay, this is where ClickPath would ask to look at
+    your screen — with your permission — instead of guessing where you're stuck.</p>`);
+  showNext("Done those — next step →");
+  log(`Step ${stepIdx+1} lost — ClickPath broke it into ${step().micro.length} micro-steps.`);
+  // perform the action after a beat so they can follow the ring first
+  setTimeout(doAction, 900);
+}
+function advance(say){ if(typeof say!=="string") say=null;
+  if(mode!=="step"||paused) return;
+  const info=recordCompleted();
+  completionHistory.push({idx:stepIdx,entryAt:info&&info.entry?info.entry.at:null,wasNew:!!(info&&info.wasNew)});
+  if(stepIdx>=plan().steps.length-1){ renderDone(); return; }
+  stepIdx++;
+  renderStep(say);
+}
+function setPaused(value){
+  paused=!!value;
+  if(paused){ ring.classList.remove("on"); log("Walkthrough paused."); }
+  else log("Walkthrough resumed.");
+  if(mode==="step") renderStep(paused?"Paused. Your place is saved right here.":"Resumed — follow the ring.");
+}
+function undoStep(){
+  const last=completionHistory.pop();
+  if(!last){ log("Nothing to undo yet."); return; }
+  const undoneTitle=plan().steps[last.idx]?plan().steps[last.idx].title.replace(/<[^>]+>/g,""):"that step";
+  if(last.wasNew&&last.entryAt){
+    doneEntries=doneEntries.filter(e=>e.at!==last.entryAt);
+    persistDone(); renderDoneLog(); if(typeof showPrompt==="function")showPrompt();
+  }
+  stepIdx=last.idx; paused=false; acted=false;
+  renderStep("Undone. Same step, no harm done."); // re-rings the previous step
+  const msg=`↩ Back a step — “${undoneTitle}” removed from Done so far (${doneEntries.length}). Re-ringing step ${stepIdx+1} of ${plan().steps.length}.`;
+  showDoneToast(msg); log(msg);
+}
+function backStep(){
+  if(paused||teaching) return;
+  if(completionHistory.length){ undoStep(); return; }
+  if(stepIdx>0){ stepIdx--; acted=false; renderStep("Back a step — follow the ring.");
+    const msg=`↩ Back a step — re-ringing step ${stepIdx+1} of ${plan().steps.length}.`;
+    showDoneToast(msg); log(msg); }
+}
+function renderDone(){
+  mode="done"; ring.classList.remove("on");
+  const total=plan().steps.length;
+  const pace = lostCount? "You asked for the breakdown when you needed it — that's the system working, not a setback."
+    : shakyCount? "A couple of shaky spots got extra reasoning. That's how it sticks."
+    : "Straight through, solid at every step.";
+  stepArea.innerHTML=`
+    <div class="step-card done-card">
+      <div class="big-check">✓</div>
+      <div class="step-title">Milestone done: ${plan().goal.toLowerCase()}</div>
+      <p class="step-text">${total} steps, your hands on every control. ${pace}</p>
+      <p class="step-text" style="margin-top:9px">What you actually learned: select the piece,
+      build a slider for it, save two poses, preview. That same pattern drives almost
+      every movement in rigging.</p>
+      <div class="walk-controls"><button id="btnBackDone" type="button">← Back a step</button><button id="btnUndoDone" type="button">Undo step</button></div>
+      <button class="restart" id="btnRestart">Run it again / pick a new goal</button>
+    </div>`;
+  $("btnRestart").onclick=()=>startPlan(planKey);
+  $("btnUndoDone").onclick=undoStep;
+  $("btnBackDone").onclick=backStep;
+  renderProgress();
+  log("Milestone complete. Project finished, skill kept.");
+}
+
+function startPlan(key){
+  planKey=key; stepIdx=0; shakyCount=0; lostCount=0; paused=false; completionHistory=[]; autoPending=false;
+  resetSim();
+  $("goalInput").value=plan().goal; if(typeof showPrompt==="function")showPrompt();
+  document.querySelectorAll("#chips .chip").forEach(c=>c.classList.toggle("active", c.dataset.goal===key));
+  logEl.innerHTML="";
+  log(`Plan ready: ${plan().steps.length} steps to “${plan().goal.toLowerCase()}”.`);
+  renderStep("Here's the whole route in steps. We go one at a time, and you tell me how solid each one feels.");
+}
+
+/* clicking the ringed control in the simulated app performs the step */
+document.addEventListener("click", e=>{
+  if(mode!=="step"||paused||teaching||autoPending) return;
+  if(coach.contains(e.target)) return;
+  const el=stepElement(step());
+  if(el && (e.target===el || el.contains(e.target))){
+    if(!acted) doAction();
+    autoPending=true;
+    log("Clicked the ringed control — step complete, logged, moving on.");
+    const say=$("coachSay");
+    if(say){ say.textContent="That's it — logged. Next step coming up."; say.classList.add("show"); }
+    setTimeout(()=>{ autoPending=false; advance("Clean. Click the next ring when you're ready, or tell me solid, shaky, or lost."); },420);
+  }
+});
+/* layer rows are clickable in the sim even outside their step */
+document.querySelectorAll(".layer").forEach(l=>{
+  l.addEventListener("click", ()=>{ if(sim.imported) selectLayer(l.dataset.layer); });
+});
+$("importBtn").addEventListener("click", ()=>{ if(!sim.imported){ sim.imported=true; $("canvas").classList.add("has-art"); }});
+$("playBtn").addEventListener("click", ()=>{ if(sim.param) playPreview(); });
+
+$("chips").addEventListener("click", e=>{
+  const b=e.target.closest(".chip"); if(b) startPlan(b.dataset.goal);
+});
+$("planBtn").addEventListener("click", ()=>{
+  const g=$("goalInput").value.trim().toLowerCase();
+  if(g.includes("wave")||g.includes("arm")||g.includes("hello")) startPlan("wave");
+  else if(g.includes("mouth")||g.includes("talk")||g.includes("speak")) startPlan("mouth");
+  else 
+startPlan("blink");
+  if(!g.includes("blink")&&!g.includes("wave")&&!g.includes("mouth")&&!g.includes("talk"))
+    log("Mock note: custom goals get a real plan from your AI in the full version — showing the blink route here.");
+});
+$("goalInput").addEventListener("keydown", e=>{ if(e.key==="Enter") $("planBtn").click(); });
+
+/* draggable coach panel */
+(function(){
+  const head=$("coachHead"); let drag=null;
+  head.addEventListener("pointerdown", e=>{
+    if(e.target.id==="minBtn"||e.target.id==="supportLink") return;
+    if(window.innerWidth<=680) return;
+    const r=coach.getBoundingClientRect(), sr=stage.getBoundingClientRect();
+    coach.style.left=(r.left-sr.left)+"px"; coach.style.top=(r.top-sr.top)+"px"; coach.style.right="auto";
+    drag={dx:e.clientX-r.left, dy:e.clientY-r.top}; userDragged=true; coach.style.transition='none';
+    head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener("pointermove", e=>{
+    if(!drag) return;
+    const sr=stage.getBoundingClientRect();
+    let x=e.clientX-sr.left-drag.dx, y=e.clientY-sr.top-drag.dy;
+    x=Math.max(-40,Math.min(x,sr.width-120)); y=Math.max(0,Math.min(y,sr.height-80));
+    coach.style.left=x+"px"; coach.style.top=y+"px";
+  });
+  head.addEventListener("pointerup", ()=>drag=null);
+  $("minBtn").addEventListener("click", ()=>{
+    coach.classList.toggle("min");
+    $("minBtn").textContent=coach.classList.contains("min")?"+":"–";
+  });
+})();
+
+/* ---------------- paste bridge + highlight engine ---------------- */
+function esc(x){return String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function norm(x){return String(x||"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();}
+function elLabel(el){
+  return [el.getAttribute&&el.getAttribute("aria-label"),el.getAttribute&&el.getAttribute("title"),
+    el.getAttribute&&el.getAttribute("placeholder"),el.value,el.id,el.name,
+    el.innerText||el.textContent].filter(Boolean).join(" | ");
+}
+function targetKey(spec){return norm([spec&&spec.text,spec&&spec.aria,spec&&spec.role].filter(Boolean).join(" "));}
+function learnedMap(){try{return JSON.parse(localStorage.getItem("coach-target-map")||"{}");}catch(e){return{};}}
+function detectedLabel(el){
+  return String((el.getAttribute&&(el.getAttribute("aria-label")||el.getAttribute("title")||
+    el.getAttribute("placeholder")))||el.innerText||el.textContent||el.value||el.id||"control")
+    .replace(/\s+/g," ").trim().slice(0,60);
+}
+function learnedEntries(){
+  const m=learnedMap();
+  return Object.keys(m).map(k=>{const e=m[k]||{};
+    const name=e.name||e.detected||e.text||k;
+    const aliases=[...new Set([k,e.text,norm(name),...(e.aliases||[])].filter(Boolean))];
+    return {key:k,name,aliases,id:e.id||"",detected:e.detected||e.text||"",site:e.site||"Rig Studio",
+      corrected:!!e.corrected,correctedFor:e.correctedFor||"",wrongDetected:e.wrongDetected||""};});
+}
+function saveLearned(spec,el,name,opts){
+  opts=opts||{};
+  const m=learnedMap(),detected=detectedLabel(el);
+  name=(name||"").trim()||detected;
+  const aliases=[...new Set([norm(name),norm(detected),norm(spec&&spec.text),norm(spec&&spec.aria),targetKey(spec)].filter(Boolean))];
+  learnedEntries().forEach(e=>{if(e.id&&el.id&&e.id===el.id){e.aliases.forEach(a=>{if(!aliases.includes(a))aliases.push(a);});delete m[e.key];}});
+  m[norm(name)]={name,aliases,id:el.id||"",tag:el.tagName.toLowerCase(),
+    text:norm(detected),detected,site:"Rig Studio",
+    corrected:!!opts.corrected,
+    correctedFor:opts.corrected?norm(spec&&(spec.text||spec.aria)):"",
+    wrongDetected:opts.corrected?(opts.wrongDetected||""):""};
+  try{localStorage.setItem("coach-target-map",JSON.stringify(m));}catch(e){}
+  return name;
+}
+function renderLearnedList(){
+  const entries=learnedEntries();
+  if(!entries.length) return "";
+  return `<div class="teach-box" style="background:#fffbeb;color:#1f2933">
+    <b>Learned controls</b>`+entries.map(e=>
+    `<div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+       <span style="flex:1">${esc(e.name)}<br><small>button says “${esc(e.detected)}”${e.corrected?` · ✓ corrected: “${esc(e.correctedFor)}” → this button${e.wrongDetected?` (was ringing “${esc(e.wrongDetected)}”)`:""}`:""}</small></span>
+       <button data-learn-rename="${esc(e.key)}">Rename</button>
+       <button data-learn-delete="${esc(e.key)}">Delete</button></div>`).join("")+"</div>";
+}
+function wireLearnedList(area){
+  area.querySelectorAll("[data-learn-delete]").forEach(b=>b.onclick=()=>{
+    const m=learnedMap(); delete m[b.dataset.learnDelete];
+    try{localStorage.setItem("coach-target-map",JSON.stringify(m));}catch(e){}
+    log("Forgot that control."); updateTeachBox();});
+  area.querySelectorAll("[data-learn-rename]").forEach(b=>b.onclick=()=>{
+    const e=learnedEntries().find(x=>x.key===b.dataset.learnRename); if(!e)return;
+    const row=b.parentElement;
+    row.innerHTML=`<input id="learnRenameInput" value="${esc(e.name)}" style="flex:1">
+      <button id="learnRenameSave">Save</button><button id="learnRenameCancel">Cancel</button>`;
+    row.querySelector("#learnRenameCancel").onclick=()=>updateTeachBox();
+    row.querySelector("#learnRenameSave").onclick=()=>{
+      const m=learnedMap(),newName=row.querySelector("#learnRenameInput").value.trim()||e.name;
+      const aliases=[...new Set([...e.aliases,norm(newName)])];
+      delete m[e.key];
+      m[norm(newName)]={name:newName,aliases,id:e.id,text:norm(e.detected),detected:e.detected,site:e.site,
+        corrected:e.corrected,correctedFor:e.correctedFor,wrongDetected:e.wrongDetected};
+      try{localStorage.setItem("coach-target-map",JSON.stringify(m));}catch(err){}
+      log(`Renamed to “${newName}”. Old names still work.`); updateTeachBox();};});
+}
+function findTarget(spec){
+  if(!spec) return null;
+  const keyText=norm(spec.text||spec.aria);
+  const learnedMatches=learnedEntries().filter(e=>norm(e.name)===keyText||e.aliases.includes(keyText)||
+    e.aliases.includes(targetKey(spec))||norm(e.name).endsWith(" "+keyText));
+  learnedMatches.sort((a,b)=>((a.corrected&&a.correctedFor===keyText)?0:1)-((b.corrected&&b.correctedFor===keyText)?0:1));
+  const learned=learnedMatches[0];
+  if(learned&&learned.id&&$(learned.id)) return $(learned.id);
+  const wanted=[spec.text,spec.aria,spec.label,spec.title,spec.placeholder].filter(Boolean).map(norm).filter(Boolean);
+  if(!wanted.length) return null;
+  const sel='button,a,input,select,textarea,[role="button"],[role="link"],[role="tab"],.layer,[tabindex]';
+  let candidates=[...document.querySelectorAll("#appwin "+sel),...document.querySelectorAll(sel)];
+  candidates=[...new Set(candidates)].filter(el=>!coach.contains(el)&&el.offsetParent!==null);
+  let best=null,bestScore=0;
+  for(const el of candidates){
+    const fields=[el.getAttribute("aria-label"),el.getAttribute("title"),el.getAttribute("placeholder"),
+      el.value,el.id,el.name,el.innerText||el.textContent].filter(Boolean).map(norm);
+    let score=0;
+    for(const w of wanted) for(const f of fields){
+      if(f===w) score=Math.max(score,100);
+      else if(f.includes(w)||w.includes(f)) score=Math.max(score,70+Math.min(20,w.length));
+      else {
+        const wt=new Set(w.split(" ")), ft=new Set(f.split(" "));
+        const hits=[...wt].filter(t=>t.length>2&&ft.has(t)).length;
+        if(hits) score=Math.max(score,30+hits*12);
+      }
+    }
+    const role=(el.getAttribute("role")||(el.tagName==="BUTTON"?"button":el.tagName==="A"?"link":el.tagName==="INPUT"?"textbox":"")).toLowerCase();
+    if(spec.role&&role===String(spec.role).toLowerCase()) score+=15;
+    if(el.closest("#appwin")) score+=5;
+    if(learned&&learned.text&&norm(el.innerText||el.textContent||el.value||"")===learned.text) score+=40;
+    if(score>bestScore){bestScore=score;best=el;}
+  }
+  return bestScore>=42?best:null;
+}
+function stepElement(s){
+  if(!s) return null;
+  if(s.targetEl&&document.contains(s.targetEl)) return s.targetEl;
+  if(s.target&&$(s.target)) return $(s.target);
+  if(s.targetSpec){const el=findTarget(s.targetSpec); if(el)s.targetEl=el; return el;}
+  return null;
+}
+let teaching=false, correcting=false, correctionWrong="";
+function effectiveSpec(s){return s.targetSpec||{text:s.tag||s.title};}
+function startCorrection(){
+  const s=step(), el=stepElement(s);
+  if(paused||!el) return;
+  correcting=true; teaching=true; correctionWrong=detectedLabel(el);
+  ring.classList.remove("on");
+  const spec=effectiveSpec(s);
+  $("teachArea").innerHTML=`<div class="teach-box"><b>Wrong button ringed.</b>
+    I was ringing “${esc(correctionWrong)}” for “${esc(spec.text||spec.aria||"that target")}”.
+    Click the correct control in the app window.</div>`;
+  log(`Correction started: “${spec.text||spec.aria}” was ringing “${correctionWrong}”.`);
+}
+function updateTeachBox(){
+  const area=$("teachArea"); if(!area) return;
+  const s=step();
+  if(!s||!s.targetSpec||stepElement(s)){area.innerHTML=(s&&s.targetSpec?`<div class="target-note">Ringing: <b>${esc(s.targetSpec.text||s.targetSpec.aria||"target")}</b></div>`:"")+renderLearnedList();teaching=false;wireLearnedList(area);return;}
+  teaching=true;
+  area.innerHTML=`<div class="teach-box"><b>I couldn't find “${esc(s.targetSpec.text||s.targetSpec.aria||"that control")}”.</b>
+    Click it once in the app window to teach me. I'll remember it for next time.</div>`;
+}
+document.addEventListener("click",e=>{
+  if(!teaching||mode!=="step") return;
+  if(coach.contains(e.target)) return;
+  const el=e.target.closest('button,a,input,select,textarea,[role="button"],.layer')||e.target;
+  e.preventDefault();e.stopPropagation();
+  teaching=false;
+  const wasCorrecting=correcting, wrongDetected=correctionWrong;
+  correcting=false; correctionWrong="";
+  const spec=effectiveSpec(step()),detected=detectedLabel(el);
+  step().targetEl=el; placeRing();
+  const area=$("teachArea");
+  area.innerHTML=`<div class="teach-box"><b>${wasCorrecting?"Correct this control":"Teach me this control"}</b><br>
+    ${wasCorrecting?`Plan target “${esc(spec.text||spec.aria||"that control")}” was ringing “${esc(wrongDetected)}”. You clicked the right one: “${esc(detected)}” in Rig Studio.`:`You clicked: “${esc(detected)}” in Rig Studio. Your plan called it “${esc(spec.text||spec.aria||"that control")}”.`}
+    <label style="display:block;margin-top:8px">What is this called?</label>
+    <input id="teachName" value="Rig Studio ${esc(detected)}" style="width:100%;margin:4px 0">
+    <button id="teachSave">Save name</button> <button id="teachCancel">Cancel</button></div>`;
+  const input=$("teachName"); input.focus(); input.select();
+  $("teachSave").onclick=()=>{
+    const name=saveLearned(spec,el,input.value,{corrected:wasCorrecting,wrongDetected});
+    step().targetSpec=spec; step().targetEl=el;
+    log(wasCorrecting?`Corrected — “${spec.text||spec.aria}” now rings “${name}”. Future plans use this correction first.`:`Saved as “${name}” — I'll find it by that name or “${detected}” next time.`);
+    updateTeachBox(); placeRing();};
+  input.onkeydown=ev=>{if(ev.key==="Enter")$("teachSave").click();};
+  $("teachCancel").onclick=()=>{if(!wasCorrecting)step().targetEl=null;log("Not saved.");updateTeachBox();placeRing();};
+},true);
+
+function inferTarget(text){
+  const quoted=text.match(/[“"']([^“"']{2,60})[”"']/);
+  if(quoted) return {text:quoted[1].trim()};
+  const m=text.match(/\b(?:click|tap|press|select|open|choose)\s+(?:the\s+)?([A-Za-z0-9 +◆▶⬆_-]{2,50}?)(?:\s+(?:button|link|tab|menu|field|input|slider|layer))?(?:[.,:;]|$)/i);
+  if(m) return {text:m[1].trim()};
+  return null;
+}
+function normalizeSteps(raw){
+  return raw.map((r,i)=>{
+    if(typeof r==="string") r={instruction:r};
+    const instruction=r.instruction||r.text||r.step||r.description||"";
+    let target=r.target||null;
+    if(typeof target==="string") target={text:target};
+    if(!target&&r.targetText) target={text:r.targetText};
+    if(!target) target=inferTarget(instruction);
+    return {
+      title:esc(r.title||`Step ${i+1}`),
+      text:esc(instruction),
+      tag:esc((target&&(target.text||target.aria))||r.title||"Click here"),
+      hint:esc(r.why||r.hint||"Your AI did not add a why for this step. Ask it to include one next time."),
+      micro:(Array.isArray(r.microsteps)?r.microsteps:Array.isArray(r.microSteps)?r.microSteps:[instruction]).map(esc),
+      targetSpec:target, targetEl:null, act:()=>{}
+    };
+  }).filter(s=>s.text||s.title);
+}
+function parsePlan(text){
+  const clean=text.trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
+  const start=Math.min(...[clean.indexOf("["),clean.indexOf("{")].filter(x=>x>=0));
+  if(Number.isFinite(start)){
+    try{
+      const obj=JSON.parse(clean.slice(start));
+      const arr=Array.isArray(obj)?obj:(obj.steps||obj.plan||[]);
+      if(arr.length) return normalizeSteps(arr);
+    }catch(e){}
+  }
+  const lines=clean.split(/\n+/).map(x=>x.trim()).filter(Boolean)
+    .filter(x=>/^\d+[.)]\s+/.test(x)||/^[-*]\s+/.test(x));
+  const use=lines.length?lines:clean.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  return normalizeSteps(use.map(x=>x.replace(/^\d+[.)]\s+/,"").replace(/^[-*]\s+/,"")));
+}
+function startCustomPlan(steps,goal){
+  if(!steps.length){log("No steps found in that paste. Try the copied prompt format.");return;}
+  PLANS.custom={goal:goal||$("goalInput").value.trim()||"Your pasted plan",steps};
+  document.querySelectorAll("#chips .chip").forEach(c=>c.classList.remove("active"));
+  planKey="custom";stepIdx=0;shakyCount=0;lostCount=0;paused=false;completionHistory=[];autoPending=false;logEl.innerHTML="";
+  log(`Pasted plan loaded: ${steps.length} steps. I ring each target by matching its words to buttons on the page.`);
+  renderStep("Plan loaded from your AI. Follow the amber ring and click it to complete each step — if I can't find a control, click it once to teach me.");
+}
+function promptForAI(){
+  const goal=$("goalInput").value.trim()||"my goal";
+  return `Help me do this goal step by step: ${goal}
+
+${doneContext()}
+
+Reply with ONLY valid JSON, no markdown, in exactly this shape:
+{"steps":[{"title":"short step name","instruction":"what I do, in plain words","target":{"text":"exact visible button/link/field words to click","aria":"aria-label if known, else empty","role":"button, link, textbox, tab, or empty"},"why":"why this step matters","microsteps":["tiny action 1","tiny action 2"]}]}
+
+Rules:
+- Use only the steps strictly needed to reach the stated goal, and stop the moment it is reached. Use as few steps as that takes (often 1-4); never pad the plan to reach a step count.
+- No extra flourish, improvements, saving, previewing, or next-project steps unless the goal explicitly asks for them or they are strictly required to reach it.
+- If the goal is vague, like "just start" or "get started", give only the minimal entry steps (for example, open/create the new page or project and add a title if prompted), then stop. Do not invent further desires for me; further steps come from a follow-up goal I ask for later.
+- One control per step. target.text must be the exact words printed on the button/link/field, not a description. If a step has no clickable target, set target to null.
+- Every instruction must say the exact action AND exactly what to add, choose, type, drag, or set. Never end a step at merely opening a category, menu, or panel: if opening one is needed, the instruction and microsteps must name the exact item to add or choose once it is open.
+- Never say "choose something", "add a block", or "pick an option" without naming it. If a choice is needed, name one specific default choice (the exact item, text, or value to use) so I can just follow it.`;
+}
+function showPrompt(){
+  const txt=promptForAI();
+  $("promptOut").value=txt;
+  return txt;
+}
+function converterPromptForAI(){
+  const goal=$("goalInput").value.trim();
+  const existing=$("existingSteps").value.trim()||"[paste the steps you already have here]";
+  return `Turn the steps below into a ClickPath plan.${goal ? `
+
+Goal: ${goal}` : ""}
+
+Steps I already have:
+${existing}
+
+Reply with ONLY valid JSON, no markdown, no explanation, in exactly this shape:
+{"steps":[{"title":"short step name","instruction":"what I do, in plain words","target":{"text":"exact visible button/link/field words to click","aria":"aria-label if known, else empty","role":"button, link, textbox, tab, or empty"},"why":"why this step matters","microsteps":["tiny action 1","tiny action 2"]}]}
+
+Conversion rules:
+- Preserve the order and intent of my steps. Do not invent a new plan.
+- Convert every useful action in my steps; do not drop steps just because there are many.
+- One control per step. If one of my steps contains several clicks, choices, typing actions, drags, or settings, split it into separate steps in the same order.
+- target.text must be the exact words printed on the button/link/field, not a description. Use aria only if you know the accessible label. If a step has no clickable target, set target to null.
+- Every instruction must say the exact action AND exactly what to add, choose, type, drag, or set. Never end at merely opening a category, menu, or panel; name the exact item to use once it is open.
+- Never say "choose something", "add a block", or "pick an option" without naming it. If my steps leave a choice open, name one specific default choice.
+- Give every step a short why and 2-4 concrete microsteps.
+- Stop at the goal. Do not add extra flourish, improvements, saving, previewing, or next-project steps unless my steps or the goal explicitly ask for them.`;
+}
+function showConverterPrompt(){
+  const txt=converterPromptForAI();
+  $("converterPromptOut").value=txt;
+  return txt;
+}
+async function copyConverterPrompt(){
+  const txt=showConverterPrompt();
+  const box=$("converterPromptOut"), btn=$("copyConverterBtn");
+  let copied=false;
+  if(navigator.clipboard && window.isSecureContext){
+    try{ await navigator.clipboard.writeText(txt); copied=true; }catch(e){}
+  }
+  if(!copied){
+    try{
+      box.focus(); box.removeAttribute("readonly");
+      box.select(); box.setSelectionRange(0,txt.length);
+      copied=document.execCommand("copy");
+      box.setAttribute("readonly","");
+    }catch(e){ box.setAttribute("readonly",""); }
+  }
+  box.focus(); box.select(); box.setSelectionRange(0,txt.length); box.scrollTop=0;
+  $("convertStatus").textContent=copied ?
+    "✓ Copied. Paste it into your AI chat, then paste its JSON answer into the plan box above." :
+    "Clipboard is blocked here — the converter prompt is selected. Press Ctrl+C.";
+  $("convertStatus").classList.toggle("ok",copied);
+  btn.textContent=copied?"✓ Copied!":"Prompt ready below ↓";
+  setTimeout(()=>{btn.textContent="Copy converter prompt";},3500);
+}
+function setCopyStatus(msg,ok){
+  const s=$("copyStatus"); s.textContent=msg; s.classList.toggle("ok",!!ok);
+}
+async function copyPrompt(){
+  const txt=showPrompt();
+  const box=$("promptOut"), btn=$("copyPromptBtn");
+  let copied=false;
+  // 1) Modern clipboard API (needs secure context + permission; often blocked in iframes)
+  if(navigator.clipboard && window.isSecureContext){
+    try{ await navigator.clipboard.writeText(txt); copied=true; }catch(e){}
+  }
+  // 2) Legacy select + execCommand fallback
+  if(!copied){
+    try{
+      box.focus(); box.removeAttribute("readonly");
+      box.select(); box.setSelectionRange(0,txt.length);
+      copied=document.execCommand("copy");
+      box.setAttribute("readonly","");
+    }catch(e){ box.setAttribute("readonly",""); }
+  }
+  // Always leave the prompt visible + selected so manual copy is one step
+  box.focus(); box.select(); box.setSelectionRange(0,txt.length); box.scrollTop=0;
+  if(copied){
+    setCopyStatus("✓ Copied. Paste it into your AI chat, then paste its answer in the box above.",true);
+    btn.textContent="✓ Copied!";
+  }else{
+    setCopyStatus("Clipboard is blocked here — the prompt is selected in the box below. Press Ctrl+C (or long-press → Copy), then paste it into your AI chat.",false);
+    btn.textContent="Prompt ready below ↓";
+  }
+  log(copied?"Prompt copied. Paste it into your AI chat, then paste its answer back here."
+            :"Clipboard blocked — prompt is selected in its box for manual copying.");
+  setTimeout(()=>{btn.textContent="Copy prompt for your AI";},3500);
+}
+$("supportLink").href=SUPPORT_URL;
+$("copyPromptBtn").addEventListener("click",copyPrompt);
+$("copyConverterBtn").addEventListener("click",copyConverterPrompt);
+$("existingSteps").addEventListener("input",showConverterPrompt);
+$("converterPromptOut").addEventListener("click",e=>{e.target.select();});
+showConverterPrompt();
+$("promptOut").addEventListener("click",e=>{e.target.select();});
+$("goalInput").addEventListener("input",()=>{showPrompt(); showConverterPrompt(); setCopyStatus("",false);});
+$("whereNote").value=whereNote;
+$("whereNote").addEventListener("input",e=>{whereNote=e.target.value;persistDone();showPrompt();});
+$("saveWhereBtn").addEventListener("click",()=>{whereNote=$("whereNote").value.trim();persistDone();showPrompt();
+  setCopyStatus(whereNote?"Saved — your next prompt will say where you are.":"Where-you-are note cleared.",true);});
+$("manualDoneBtn").addEventListener("click",()=>{
+  if(addManualDone($("manualDone").value))$("manualDone").value="";});
+$("manualDone").addEventListener("keydown",e=>{
+  if(e.key==="Enter")$("manualDoneBtn").click();});
+$("clearDoneBtn").addEventListener("click",()=>{doneEntries=[];whereNote="";$("whereNote").value="";
+  persistDone();renderDoneLog();showPrompt();setCopyStatus("Done log cleared.",true);});
+renderDoneLog();
+showPrompt();
+$("loadPlanBtn").addEventListener("click",()=>startCustomPlan(parsePlan($("pastePlan").value)));
+$("demoPlanBtn").addEventListener("click",()=>{
+  const demo={steps:[
+    {title:"Save your work",instruction:"Click “Save” so nothing is lost.",target:{text:"Save",role:"button"},why:"Saving first means experiments are safe.",microsteps:["Find Save in the toolbar.","Click it once."]},
+    {title:"Select the eyes",instruction:"Click the “Eyes” layer.",target:{text:"Eyes"},why:"Selecting first decides what moves next.",microsteps:["Look at Layers.","Click Eyes."]},
+    {title:"Add a parameter",instruction:"Click “+ Add parameter”.",target:{text:"+ Add parameter",role:"button"},why:"A parameter is the slider that will move the selected piece.",microsteps:["Find Parameters on the right.","Click + Add parameter."]},
+    {title:"Preview it",instruction:"Click “▶ Preview”.",target:{text:"▶ Preview",role:"button"},why:"Preview shows the motion without changing your poses.",microsteps:["Click Preview.","Watch the canvas."]},
+    {title:"Teach me one",instruction:"Click the mystery control your AI named.",target:{text:"Quantum flux lever",role:"button"},why:"This demo step shows what happens when no button matches: you click it once and ClickPath remembers.",microsteps:["The coach cannot find this label.","Click any control in the app window to teach it."]}
+  ]};
+  $("pastePlan").value=JSON.stringify(demo,null,2);
+  startCustomPlan(parsePlan($("pastePlan").value),"Demo pasted plan");
+});
+
+startPlan("blink");
+if(location.hash==="#demo"||location.hash==="#demo-teach") setTimeout(()=>{ $("demoPlanBtn").click();
+  if(location.hash==="#demo-teach") setTimeout(()=>{for(let i=0;i<4;i++){const b=$("btnSolid"); if(b)b.click();}},150);
+},120);
+setTimeout(placeRing, 350);
+</script>
+</body>
+</html>
